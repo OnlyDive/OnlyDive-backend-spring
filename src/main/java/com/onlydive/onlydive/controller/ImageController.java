@@ -1,41 +1,67 @@
 package com.onlydive.onlydive.controller;
 
+import com.onlydive.onlydive.dto.ImageDto;
+import com.onlydive.onlydive.model.Image;
 import com.onlydive.onlydive.service.ImageService;
-import lombok.AllArgsConstructor;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/image")
-@AllArgsConstructor
+@RequiredArgsConstructor
 @Slf4j
+@Validated
 public class ImageController{
 
     private final ImageService imageService;
 
-//    @PostMapping("/upload")
-//    public String uploadImage(@RequestParam("file") MultipartFile file) throws IOException, SQLException {
-//        Image image = imageService.saveImage(file);
-//        return "Image uploaded successfully: " + image.getId();
-//    }
-//
-//    // Endpoint do pobierania obrazu po ID
-//    @GetMapping("/{id}")
-//    public ResponseEntity<byte[]> getImage(@PathVariable Long id) throws SQLException {
-//        Optional<Image> imageOptional = imageService.getImage(id);
-//
-//        if (imageOptional.isPresent()) {
-//            Image image = imageOptional.get();
-//            Blob blob = image.getData();
-//            byte[] data = blob.getBytes(1, (int) blob.length());  // Konwersja Blob na byte[]
-//            return ResponseEntity.ok()
-//                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + image.getName() + "\"")
-//                    .contentType(MediaType.IMAGE_JPEG)  // Zakładamy, że obraz to JPEG
-//                    .body(data);
-//        }
-//
-//        return ResponseEntity.notFound().build();
-//    }
-//}
+    @Value("${custom.database.requestsPerPage}")
+    private Integer requestsPerPage;
+
+    @PostMapping("/upload/{directory}")
+    public ResponseEntity<ImageDto> uploadImage(@RequestParam("file") MultipartFile file,
+                                                @PathVariable String directory) throws IOException {
+        return new ResponseEntity<>(imageService.saveImage(file,directory), HttpStatus.CREATED);
+    }
+
+    @GetMapping("/{uuid}")
+    public ResponseEntity<ImageDto> getImage(@PathVariable UUID uuid) {
+        return new ResponseEntity<>(imageService.getImageDtoByUuid(uuid),HttpStatus.OK);
+    }
+
+    @GetMapping("/{spotCommentUuid}/{pageNumber}")
+    public ResponseEntity<List<ImageDto>> getImagesBySpotComment(@PathVariable UUID spotCommentUuid,
+                                                                 @PathVariable Integer pageNumber){
+        Pageable pageable = PageRequest.of(pageNumber,requestsPerPage);
+        return new ResponseEntity<>(imageService.getImagesBySpotCommentUuid(spotCommentUuid, pageable),
+                HttpStatus.OK);
+    }
+
+    @DeleteMapping("/delete/{uuid}")
+    public ResponseEntity<String> deleteImage(@PathVariable UUID uuid) throws IOException {
+        imageService.deleteImageByUuid(uuid);
+        return new ResponseEntity<>("Image deleted",HttpStatus.NO_CONTENT);
+    }
+
+    // was GET /{filePath}, which clashed with GET /{uuid} and could read any file on the server
+    @GetMapping("/file/{uuid}")
+    public ResponseEntity<byte[]> getImageFile(@PathVariable UUID uuid) throws IOException {
+        Image image = imageService.getImageByUuid(uuid);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(image.getType()))
+                .body(imageService.getImageContent(image));
+    }
 }

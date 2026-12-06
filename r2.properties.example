@@ -1,0 +1,7 @@
+# Copy to r2.properties (git-ignored) and fill in. Without it photos stay in the local uploads/ folder.
+# Cloudflare dashboard: R2 > create bucket, then "Manage API tokens" > Object Read & Write, only that bucket.
+# S3 endpoint, e.g. https://<account id>.r2.cloudflarestorage.com
+custom.r2.endpoint=
+custom.r2.bucket=
+custom.r2.access-key-id=
+custom.r2.secret-access-key=

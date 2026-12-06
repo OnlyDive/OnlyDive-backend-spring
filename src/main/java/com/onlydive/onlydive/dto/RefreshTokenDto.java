@@ -1,16 +1,11 @@
 package com.onlydive.onlydive.dto;
 
-import lombok.AllArgsConstructor;
+import jakarta.validation.constraints.NotBlank;
 import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
 
 @Builder
-@Data
-@AllArgsConstructor
-@NoArgsConstructor
-public class RefreshTokenDto{
-    String refreshToken;
-    String username;
-}
+public record RefreshTokenDto (
+    @NotBlank String refreshToken,
+    @NotBlank String username
+) {}
 

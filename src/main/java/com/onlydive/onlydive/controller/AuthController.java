@@ -16,6 +16,7 @@ import static org.springframework.http.ResponseEntity.status;
 @RequestMapping("/auth")
 @AllArgsConstructor
 @Slf4j
+@Validated
 public class AuthController {
 
     private AuthService authService;
@@ -34,23 +35,23 @@ public class AuthController {
     }
 
     @PostMapping("/logIn")
-    public ResponseEntity<AuthDto> login(@RequestBody LoginDto loginDto) {
+    public ResponseEntity<AuthDto> login(@Valid @RequestBody LoginDto loginDto) {
         return new  ResponseEntity<>(authService.login(loginDto),HttpStatus.OK);
     }
 
     @PostMapping("/refresh/token")
-    public ResponseEntity<AuthDto> refreshTokens(@Validated @RequestBody RefreshTokenDto refreshTokenDto) {
+    public ResponseEntity<AuthDto> refreshTokens(@Valid @RequestBody RefreshTokenDto refreshTokenDto) {
         return new ResponseEntity<>(authService.refreshToken(refreshTokenDto),HttpStatus.OK);
     }
 
-    @PostMapping("/logout")
-    public ResponseEntity<String> logout(@Validated @RequestBody RefreshTokenDto refreshTokenDto) {
+    @PostMapping("/logOut")
+    public ResponseEntity<String> logout(@Valid @RequestBody RefreshTokenDto refreshTokenDto) {
         authService.deleteRefreshToken(refreshTokenDto);
         return new ResponseEntity<>("Succesfully Logout", HttpStatus.ACCEPTED);
     }
 
     @PostMapping("/getCurrentUserPermissions")
-    public ResponseEntity<Boolean> isUserPermitted(@Validated @RequestBody PermissionDto permissionDto) {
+    public ResponseEntity<Boolean> isUserPermitted(@Valid @RequestBody PermissionDto permissionDto) {
         return new ResponseEntity<>(authService.isUserPermitted(permissionDto),HttpStatus.OK);
     }
 }

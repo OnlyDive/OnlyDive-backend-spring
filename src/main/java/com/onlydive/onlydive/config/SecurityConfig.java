@@ -6,6 +6,9 @@ import lombok.SneakyThrows;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.config.Customizer;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -28,7 +31,6 @@ import javax.crypto.SecretKey;
 @EnableWebSecurity
 @EnableGlobalAuthentication
 @EnableJpaRepositories(basePackages = "com.onlydive.onlydive.repository")
-
 public class SecurityConfig {
     @Value("${custom.jwt.secret-key}")
     private String secretKey;
@@ -41,11 +43,13 @@ public class SecurityConfig {
                                                    DaoAuthenticationProvider provider,
                                                    SecretKey secretKey) throws Exception {
         return httpSecurity.csrf(AbstractHttpConfigurer::disable)
-//                .cors(AbstractHttpConfigurer::disable)
+                // use the CORS rules from WebConfig, so browser preflight requests are not rejected
+                .cors(Customizer.withDefaults())
                 .authorizeHttpRequests(req -> req
                         .requestMatchers(
 //                                "/**",  //leave if during test
                                 "/auth/**",
+                                "/error",
 
                                 //documentation stuff
                                 "/v2/api-docs/**",
@@ -64,6 +68,9 @@ public class SecurityConfig {
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 )
                 .addFilterAfter(new JwtTokenVerifier(secretKey), UsernamePasswordAuthenticationFilter.class)
+                // missing or expired token -> 401 (default would be 403), the frontend refreshes on 401
+                .exceptionHandling(exceptions -> exceptions
+                        .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .authenticationManager(manager)
                 .authenticationProvider(provider)
                 .build();

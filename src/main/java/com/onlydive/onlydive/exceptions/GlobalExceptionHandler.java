@@ -1,5 +1,9 @@
 package com.onlydive.onlydive.exceptions;
 
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.ConstraintViolationException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -8,6 +12,7 @@ import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.validation.FieldError;
 
 import java.util.HashMap;
@@ -46,6 +51,33 @@ public class GlobalExceptionHandler {
         List<String> errors = ex.getBindingResult().getFieldErrors()
                 .stream().map(FieldError::getDefaultMessage).toList();
         return new ResponseEntity<>(getErrorsMap(errors), new HttpHeaders(), HttpStatus.BAD_REQUEST);
+    }
+
+    // e.g. a path variable that is not a valid UUID
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<Object> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
+        return status(HttpStatus.BAD_REQUEST)
+                .body(getErrorsMap("Invalid value for " + e.getName()));
+    }
+
+    // missing or malformed JSON body
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Object> handleNotReadable(HttpMessageNotReadableException e) {
+        return status(HttpStatus.BAD_REQUEST)
+                .body(getErrorsMap("Invalid request body"));
+    }
+
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<Object> handleConstraintViolation(ConstraintViolationException e) {
+        return status(HttpStatus.BAD_REQUEST)
+                .body(getErrorsMap(e.getConstraintViolations().stream()
+                        .map(ConstraintViolation::getMessage).toList()));
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<Object> handleTooLarge(MaxUploadSizeExceededException e) {
+        return status(HttpStatus.PAYLOAD_TOO_LARGE)
+                .body(getErrorsMap("File is too large (max 10 MB)"));
     }
 
     private Map<String, List<String>> getErrorsMap(String error) {

@@ -72,27 +72,32 @@ public class AuthService { //todo add forgot password mechanism
     }
 
     public void signUp(SignUpDto signUpDto) {
-        User user = new User();
-        user.setUsername(signUpDto.getUsername());
-        user.setFirstName(signUpDto.getFirstName());
-        user.setLastName(signUpDto.getLastName());
-        user.setEmail(signUpDto.getEmail());
-        user.setPassword(passwordEncoder.encode(signUpDto.getPassword()));
-        user.setCreated(Instant.now());
-        user.setActive(false);
+        User user = User.builder()
+                .username(signUpDto.username())
+                .firstName(signUpDto.firstName())
+                .lastName(signUpDto.lastName())
+                .email(signUpDto.email())
+                .password(passwordEncoder.encode(signUpDto.password()))
+                .created(Instant.now())
+                .active(false)
+                .uuid(UUID.randomUUID())
+        .build();
 
         if (!usernameAndEmailInExpiredAccounts(user)) {
-            throw new SpringOnlyDiveException("Email or Username is already in use");
+            throw new SpringOnlyDiveWebStatusException("Email or Username is already in use", HttpStatus.CONFLICT);
         }
 
         userRepository.save(user);
 
         String token = generateVerificationToken(user);
+        String verificationLink = serverDomain + contextPath + verificationTokenUrl + token;
+        // lets you activate an account locally when the mail does not arrive
+        log.info("Verification link for {}: {}", user.getUsername(), verificationLink);
 
         mailService.sendMail(new NotificationEmail("Please Activate Your Account", user.getEmail(),
                 "Thank you for signing up to OnlyDive, " +
                         "please click on the below url to activate your account : \n" +
-                        serverDomain + contextPath + verificationTokenUrl + token + "\n" +
+                        verificationLink + "\n" +
                         "This url is valid for "+verificationTokenLifespanPrettyValue), "Activation");
     }
 
@@ -104,10 +109,11 @@ public class AuthService { //todo add forgot password mechanism
     protected String generateVerificationToken(User user) {
         String token = UUID.randomUUID().toString();
 
-        VerificationToken verificationToken = new VerificationToken();
-        verificationToken.setToken(token);
-        verificationToken.setUser(user);
-        verificationToken.setExpiryDate(Instant.now().plusSeconds(verificationTokenLifespan));
+        VerificationToken verificationToken = VerificationToken.builder()
+                .token(token)
+                .user(user)
+                .expiryDate(Instant.now().plusSeconds(verificationTokenLifespan))
+                .build();
 
         verificationTokenRepository.save(verificationToken);
 
@@ -116,17 +122,17 @@ public class AuthService { //todo add forgot password mechanism
 
     public void verifyAccount(String token) {
         VerificationToken verificationToken = verificationTokenRepository.findByToken(token).orElseThrow(
-                () -> new SpringOnlyDiveException("Token not found")
+                () -> new SpringOnlyDiveWebStatusException("Token not found", HttpStatus.NOT_FOUND)
         );
 
         User user = verificationToken.getUser();
 
         if (user.isActive()) {
-            throw new SpringOnlyDiveException("The account is already active");
+            throw new SpringOnlyDiveWebStatusException("The account is already active", HttpStatus.BAD_REQUEST);
         }
 
         if (verificationToken.getExpiryDate().isBefore(Instant.now())) {
-            throw new SpringOnlyDiveException("Token is expired. Sign up again");
+            throw new SpringOnlyDiveWebStatusException("Token is expired. Sign up again", HttpStatus.BAD_REQUEST);
         }
 
         //todo send email that the account has been verified?
@@ -137,8 +143,7 @@ public class AuthService { //todo add forgot password mechanism
 
 
     public AuthDto login(LoginDto loginDto) {
-        Authentication authentication = new UsernamePasswordAuthenticationToken(loginDto.getUsername(),
-                loginDto.getPassword());
+        Authentication authentication = new UsernamePasswordAuthenticationToken(loginDto.username(), loginDto.password());
 
         authentication = authenticationManager.authenticate(authentication);
 
@@ -153,36 +158,36 @@ public class AuthService { //todo add forgot password mechanism
         return  AuthDto.builder()
                 .jwtToken(tokenService.generateJwtToken(authentication))
                 .refreshToken(tokenService.generateRefreshToken(user).getToken())
-                .user(loginDto.getUsername())
+                .user(loginDto.username())
                 .expires(tokenService.getExpirationInDays())
                 .build();
     }
 
     public AuthDto refreshToken(RefreshTokenDto refreshRequest) {
-        tokenService.validateRefreshToken(refreshRequest.getRefreshToken(), refreshRequest.getUsername());
-        Authentication authentication = new UsernamePasswordAuthenticationToken(refreshRequest.getUsername(), null);
+        User user = tokenService.validateRefreshToken(refreshRequest.refreshToken(), refreshRequest.username());
+        Authentication authentication = new UsernamePasswordAuthenticationToken(
+                user.getUsername(), null, user.getAuthorities());
 
         return AuthDto.builder()
                 .jwtToken(tokenService.generateJwtToken(authentication))
-                .refreshToken(refreshRequest.getRefreshToken())
-                .user(refreshRequest.getUsername())
+                .refreshToken(refreshRequest.refreshToken())
+                .user(refreshRequest.username())
                 .expires(tokenService.getExpirationInDays())
                 .build();
     }
 
     public void deleteRefreshToken(RefreshTokenDto refreshTokenDto) {
-        tokenService.deleteRefreshToken(refreshTokenDto.getRefreshToken(), refreshTokenDto.getUsername());
+        tokenService.deleteRefreshToken(refreshTokenDto.refreshToken(), refreshTokenDto.username());
     }
 
     public User getCurrentUser(){
         String username = (String) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
         return userRepository.findByUsername(username).orElseThrow(
-                () -> new SpringOnlyDiveException("User not found")
+                () -> new SpringOnlyDiveWebStatusException("User not found", HttpStatus.UNAUTHORIZED)
         );
     }
 
     public Boolean isUserPermitted(PermissionDto permissionRequest) {
-        String username =  getCurrentUser().getUsername();
-        return permissionRequest.getUsername().equals(username);
+        return permissionRequest.username().equals(getCurrentUser().getUsername());
     }
 }

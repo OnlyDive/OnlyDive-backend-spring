@@ -3,9 +3,8 @@ package com.onlydive.onlydive.config;
 import com.google.common.base.Strings;
 import com.google.common.net.HttpHeaders;
 import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.Jws;
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.MalformedJwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -20,7 +19,6 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import javax.crypto.SecretKey;
 import java.io.IOException;
-import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -30,14 +28,15 @@ import java.util.stream.Collectors;
 public class JwtTokenVerifier extends OncePerRequestFilter {
     private final SecretKey secretKey;
 
-    /**this filter takes the header with the token, checks its correctness and expiration time.
+    /**this filter takes the header with the token, checks its signature and expiration time.
      * Then it takes the user data and authorities from it and sends it to the security context holder.
+     * An invalid or expired token leaves the request unauthenticated, so protected endpoints
+     * answer 401 (see SecurityConfig) and the frontend can refresh the token.
      *
      * @param request : HttpServletRequest
      * @param response : HttpServletResponse
      * @param filterChain : FilterChain
      */
-    @SuppressWarnings("unchecked")
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     @NotNull HttpServletResponse response,
@@ -49,42 +48,33 @@ public class JwtTokenVerifier extends OncePerRequestFilter {
             return;
         }
 
-        String token = authorization.replace("Bearer " , "");
+        String token = authorization.substring("Bearer ".length());
 
-        Jws<Claims> claimsJws;
         try {
-            claimsJws = Jwts.parser()
+            // parseSignedClaims checks the signature and rejects expired tokens
+            Claims claims = Jwts.parser()
                     .verifyWith(secretKey).build()
-                    .parseSignedClaims(token);
-        } catch (MalformedJwtException e) {
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-//            filterChain.doFilter(request, response);
-            return;
+                    .parseSignedClaims(token)
+                    .getPayload();
+
+            Authentication auth = new UsernamePasswordAuthenticationToken(
+                    claims.getSubject(), null, readAuthorities(claims)
+            );
+            SecurityContextHolder.getContext().setAuthentication(auth);
+        } catch (JwtException | IllegalArgumentException e) {
+            SecurityContextHolder.clearContext();
         }
 
-        Date expire = claimsJws.getPayload().getExpiration();
-        Date now = new Date();
-
-        if (expire.before(now)){
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            filterChain.doFilter(request, response);
-            return;
-        }
-
-        String username = claimsJws.getPayload().getSubject();
-        var auths = (List<Map<String, String>>) claimsJws.getPayload().get("authorities");
-
-        Set<SimpleGrantedAuthority> authority = auths.stream()
-                .map(m -> new SimpleGrantedAuthority(m.get("authority")))
-                .collect(Collectors.toSet());
-
-        Authentication auth = new UsernamePasswordAuthenticationToken(
-                username, null, authority
-        );
-
-        SecurityContextHolder.getContext().setAuthentication(auth);
-
-        response.setStatus(HttpServletResponse.SC_OK);
         filterChain.doFilter(request, response);
+    }
+
+    /** authorities are stored as a list of strings; older tokens stored {"authority": "..."} maps */
+    private Set<SimpleGrantedAuthority> readAuthorities(Claims claims) {
+        List<?> auths = claims.get("authorities", List.class);
+        if (auths == null) return Set.of();
+        return auths.stream()
+                .map(a -> a instanceof Map<?, ?> m ? String.valueOf(m.get("authority")) : String.valueOf(a))
+                .map(SimpleGrantedAuthority::new)
+                .collect(Collectors.toSet());
     }
 }

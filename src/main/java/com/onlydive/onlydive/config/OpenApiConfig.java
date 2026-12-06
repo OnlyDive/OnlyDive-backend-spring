@@ -10,14 +10,13 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class OpenApiConfig {
 
-
     @Bean
     public OpenAPI expenseAPI() {
         return new OpenAPI()
                 .info(new Info().title("OnlyDive")
                         .description("App for divers and more")
                         .version("v0.0.1")
-                        .license(new License().name("Apache License Version 2.0").url("http://programmingtechie.com")))
+                        .license(new License().name("Apache License Version 2.0").url("https://programmingtechie.com")))
                 .externalDocs(new ExternalDocumentation()
                         .description("Expense Tracker Wiki Documentation")
                         .url("https://expensetracker.wiki/docs"));

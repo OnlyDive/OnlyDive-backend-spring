@@ -1,17 +1,21 @@
 package com.onlydive.onlydive.dto;
 
-import lombok.AllArgsConstructor;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import org.springframework.lang.Nullable;
+
+import java.util.UUID;
 
 @Builder
-@NoArgsConstructor
-@AllArgsConstructor
-@Data
-public class UserDto {
-    String firstName;
-    String lastName;
-    String licence;
-    boolean active;
-}
+public record UserDto (
+        @NotNull UUID uuid,
+        @NotBlank String firstName,
+        @NotBlank String lastName,
+        @Nullable String licence,
+        @Nullable boolean active,
+        String username,
+        @Nullable String bio,
+        @Nullable UUID avatarUuid,
+        @Nullable UUID coverUuid
+) {}

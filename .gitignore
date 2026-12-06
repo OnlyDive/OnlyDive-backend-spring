@@ -31,3 +31,9 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### uploaded images ###
+uploads/
+
+### local R2 keys ###
+r2.properties

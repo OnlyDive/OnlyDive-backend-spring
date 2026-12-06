@@ -1,20 +1,14 @@
 package com.onlydive.onlydive.dto;
 
-import lombok.AllArgsConstructor;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
-
-import java.time.Instant;
 import java.util.Date;
 
 @Builder
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-public class AuthDto {
-        String jwtToken;
-        String refreshToken;
-        String user;
-        Date expires;
-}
+public record AuthDto (
+        @NotBlank String jwtToken,
+        @NotBlank String refreshToken,
+        @NotBlank String user,
+        @NotNull Date expires
+) {}

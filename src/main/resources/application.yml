@@ -15,7 +15,7 @@ custom:
     secret-key: "ajwnddawdjaodoadoajdojawodjoajwdojeorjeojsjoejjewjojaldjaldaldajrojrpeoq[oeqwe[awedmsmcoeadkmfjeriwoskldmfjireowkdsmawodjoawdojdwa"
     expiration-after-days: 2
   file:
-    upload: ../../../resources/images
+    upload: uploads
   database:
     requestsPerPage: 5
 
@@ -23,6 +23,13 @@ custom:
 spring:
   application:
     name: OnlyDive
+  config:
+    # Cloudflare R2 keys live in this local, git-ignored file (see r2.properties.example)
+    import: optional:file:./r2.properties
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 25MB
   datasource:
     url: jdbc:mysql://localhost:3307/OnlyDive-springApp
     username: OnlyDive-springApp

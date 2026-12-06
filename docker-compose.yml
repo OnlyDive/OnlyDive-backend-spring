@@ -1,7 +1,7 @@
 services:
   mysql:
     container_name: mysql
-    image: mysql:8.4.1
+    image: mysql:latest
     environment:
       MYSQL_DATABASE: 'OnlyDive-springApp'              # name of database
       MYSQL_USER: 'OnlyDive-springApp'                # sample is the name of user
@@ -13,12 +13,12 @@ services:
       - '3307:3306'
     networks:
       - db
-    restart: unless-stopped
-    command: ["mysqld", "--mysql-native-password=ON"]
+    restart: no
+    command: ["mysqld"]
 
   phpmyadmin:
     container_name: phpmyadmin
-    image: phpmyadmin
+    image: phpmyadmin:latest
     environment:
       PMA_HOST: mysql
     restart: unless-stopped

@@ -1,5 +1,6 @@
 package com.onlydive.onlydive.service;
 
+import org.springframework.security.core.GrantedAuthority;
 import com.onlydive.onlydive.exceptions.SpringOnlyDiveWebStatusException;
 import com.onlydive.onlydive.model.RefreshToken;
 import com.onlydive.onlydive.model.User;
@@ -37,7 +38,9 @@ public class TokenService {
     public String generateJwtToken(Authentication authResult) {
         return Jwts.builder()
                 .subject(authResult.getName())
-                .claim("authorities", authResult.getAuthorities())
+                .claim("authorities", authResult.getAuthorities().stream()
+                        .map(GrantedAuthority::getAuthority)
+                        .toList())
                 .issuedAt(new Date())
                 .expiration(getExpirationInDays())
                 .signWith(secretKey)
@@ -45,25 +48,27 @@ public class TokenService {
     }
 
     public RefreshToken generateRefreshToken(User user){
-        RefreshToken refreshToken = new RefreshToken();
-        refreshToken.setToken(UUID.randomUUID().toString());
-        refreshToken.setCreatedDate(Instant.now());
-        refreshToken.setUser(user);
+        RefreshToken refreshToken = RefreshToken.builder()
+                .token(UUID.randomUUID().toString())
+                .createdDate(Instant.now())
+                .user(user)
+                .build();
 
         return refreshTokenRepository.save(refreshToken);
     }
 
-    private void checkRefreshTokenWithUsername(String token, String username) {
+    private RefreshToken checkRefreshTokenWithUsername(String token, String username) {
         RefreshToken refreshToken = refreshTokenRepository.findOneByToken(token).orElseThrow(
-                () -> new SpringOnlyDiveWebStatusException("Refresh token not found", HttpStatus.NOT_FOUND)
+                () -> new SpringOnlyDiveWebStatusException("Refresh token not found", HttpStatus.UNAUTHORIZED)
         );
         if (!refreshToken.getUser().getUsername().equals(username)) {
             throw new SpringOnlyDiveWebStatusException("Refresh Token and Username does not match", HttpStatus.UNAUTHORIZED);
         }
+        return refreshToken;
     }
 
-    public void validateRefreshToken(String token, String username){
-        checkRefreshTokenWithUsername(token, username);
+    public User validateRefreshToken(String token, String username){
+        return checkRefreshTokenWithUsername(token, username).getUser();
     }
 
     public void deleteRefreshToken(String token, String username){

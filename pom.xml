@@ -112,6 +112,20 @@
 			<version>33.2.1-jre</version>
 		</dependency>
 
+		<!-- S3 API client, used for photo storage in Cloudflare R2 -->
+		<dependency>
+			<groupId>software.amazon.awssdk</groupId>
+			<artifactId>s3</artifactId>
+			<version>2.25.60</version>
+			<!-- only the synchronous client is used, so the async (Netty) transport is not needed -->
+			<exclusions>
+				<exclusion>
+					<groupId>software.amazon.awssdk</groupId>
+					<artifactId>netty-nio-client</artifactId>
+				</exclusion>
+			</exclusions>
+		</dependency>
+
 		<!--for json web token  -->
 		<dependency>
 			<groupId>io.jsonwebtoken</groupId>
